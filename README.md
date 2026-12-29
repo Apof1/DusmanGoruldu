@@ -1,3 +1,10 @@
+<p align="right"><a href="README.md"><img src="docs/dil/tr-on.svg" height="30" alt="Türkçe"></a> <a href="README.en.md"><img src="docs/dil/en-off.svg" height="30" alt="English"></a></p>
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/kapak-dark.svg">
+  <img src="docs/kapak-light.svg" alt="Hedef Takip. Kamera hedefi bulur, iki servo lazeri ona çevirir." width="100%">
+</picture>
+
 # Görüntü İşleme Tabanlı Hedef Takip ve Lazerle İşaretleme Sistemi
 
 Sabit bir kamera hedefi görür, bilgisayar hedefin yerini bulur, Arduino iki servoyla lazeri hedefe çevirir.
@@ -5,20 +12,30 @@ LCD hedefin koordinatını, uzaklığını ve durumunu gösterir; LED'ler ve buz
 
 ## 1. Sistem nasıl çalışır
 
+```mermaid
+flowchart LR
+    K[Kamera] -- USB --> B[Bilgisayar<br>Python + OpenCV]
+    B -- "saniyede ~30 paket<br>USB seri, 115200" --> A[Arduino Uno]
+    A --> S[Pan ve tilt servo]
+    A --> Z[Lazer]
+    A --> L[LED'ler, buzzer]
+    A --> E[16x2 LCD]
+    H[HC-SR04<br>isteğe bağlı] --> A
 ```
- Kamera ──USB──► Bilgisayar (Python + OpenCV)
-                  1. Hedefi bul (renk / ArUco / insan / hareket)
-                  2. Konumu filtrele, biraz ileriyi tahmin et
-                  3. Pikseli servo açısına çevir (kalibrasyon)
-                  4. Durumu belirle: ARAMA / TAKIP / KILIT
-                        │  saniyede ~30 paket (USB seri, 115200)
-                        ▼
-                 Arduino Uno ──► Pan servo (X), Tilt servo (Y)
-                             ──► Lazer
-                             ──► Yeşil LED, kırmızı LED, buzzer
-                             ──► 16x2 I2C LCD
-                             ◄── HC-SR04 (isteğe bağlı)
+
+Bilgisayar her karede dört iş yapar: hedefi bulur (renk, ArUco, insan ya da hareket), konumu filtreleyip biraz ileriyi tahmin eder, pikseli kalibrasyonla servo açısına çevirir ve durumu belirler.
+
+```mermaid
+stateDiagram-v2
+    [*] --> ARAMA
+    ARAMA --> TAKIP: hedef görüldü
+    TAKIP --> KILIT: 0,6 sn izlendi ve servo hedefe vardı
+    KILIT --> TAKIP: hedef kaydı
+    TAKIP --> ARAMA: hedef 0,4 sn görünmedi
+    KILIT --> ARAMA: hedef 0,4 sn görünmedi
 ```
+
+<p align="center"><img src="baglanti_semasi.svg" alt="Bağlantı şeması" width="90%"></p>
 
 İş bölümü bilerek böyle: ağır iş (görüntü işleme, karar) bilgisayarda, zamanlaması hassas iş (servo darbesi,
 LED/buzzer ritmi, LCD) Arduino'da. Arduino kendi başına karar vermez, sadece gelen paketi uygular;
